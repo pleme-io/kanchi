@@ -150,6 +150,19 @@ closed_axis! {
     Tenancy { Own = "own", Foreign = "foreign", Unknown = "unknown" }
 }
 
+closed_axis! {
+    ModelHost {
+        Socket = "socket",
+        Claude = "claude",
+        ClaudeCodeSession = "claude-code-session",
+        Local = "local",
+    }
+}
+
+closed_axis! {
+    FileState { Absent = "absent", Readable = "readable", Unreadable = "unreadable" }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,6 +184,8 @@ mod tests {
         rt!(Cloud);
         rt!(CapacityType);
         rt!(Tenancy);
+        rt!(ModelHost);
+        rt!(FileState);
     }
 
     #[test]
@@ -186,5 +201,13 @@ mod tests {
     fn display_matches_as_str() {
         assert_eq!(Tenancy::Foreign.to_string(), "foreign");
         assert_eq!(CapacityType::OnDemand.to_string(), "on-demand");
+        assert_eq!(ModelHost::ClaudeCodeSession.to_string(), "claude-code-session");
+        assert_eq!(FileState::Unreadable.to_string(), "unreadable");
+    }
+
+    #[test]
+    fn model_host_tags_match_the_contract_names() {
+        let tags: Vec<&str> = ModelHost::ALL.iter().map(|h| h.as_str()).collect();
+        assert_eq!(tags, ["socket", "claude", "claude-code-session", "local"]);
     }
 }

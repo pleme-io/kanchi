@@ -129,6 +129,33 @@ pub fn cgroup_memory_limit_bytes() -> Option<u64> {
     }
 }
 
+#[must_use]
+pub fn file_state(path: &std::path::Path) -> crate::axes::FileState {
+    use crate::axes::FileState;
+    use std::io::ErrorKind;
+    match std::fs::metadata(path) {
+        Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+            FileState::Absent
+        }
+        Err(_) => FileState::Unreadable,
+        Ok(m) if !m.is_file() => FileState::Unreadable,
+        Ok(_) => match std::fs::File::open(path) {
+            Ok(_) => FileState::Readable,
+            Err(_) => FileState::Unreadable,
+        },
+    }
+}
+
+#[must_use]
+pub fn env_present(name: &str) -> bool {
+    std::env::var_os(name).is_some_and(|v| !v.is_empty())
+}
+
+#[must_use]
+pub fn env_equals(name: &str, expected: &str) -> bool {
+    std::env::var_os(name).is_some_and(|v| v == *expected)
+}
+
 #[cfg(target_os = "macos")]
 fn total_ram_bytes() -> Option<u64> {
     let mut size: u64 = 0;
@@ -406,5 +433,66 @@ mod display_probe_tests {
         assert!(ratio_from_heights(2234, 0).is_none());
         // A wildly-out-of-range ratio (10000 panel / 100 fb) is rejected.
         assert!(ratio_from_heights(10_000, 100).is_none());
+    }
+}
+
+#[cfg(test)]
+mod passive_tests {
+    use super::{env_equals, env_present, file_state};
+    use crate::axes::FileState;
+    use std::path::PathBuf;
+
+    fn scratch(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("kanchi-{}-{tag}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("scratch dir");
+        dir
+    }
+
+    #[test]
+    fn missing_path_is_absent() {
+        let dir = scratch("absent");
+        assert_eq!(file_state(&dir.join("nope")), FileState::Absent);
+        assert_eq!(file_state(&dir.join("nope").join("deeper")), FileState::Absent);
+    }
+
+    #[test]
+    fn plain_file_is_readable() {
+        let dir = scratch("readable");
+        let f = dir.join("key");
+        std::fs::write(&f, b"x").expect("write");
+        assert_eq!(file_state(&f), FileState::Readable);
+    }
+
+    #[test]
+    fn directory_is_unreadable() {
+        let dir = scratch("dir");
+        assert_eq!(file_state(&dir), FileState::Unreadable);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn mode_zero_file_is_unreadable_unless_root() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch("mode0");
+        let f = dir.join("key");
+        std::fs::write(&f, b"x").expect("write");
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o000)).expect("chmod");
+        let expected = if std::fs::File::open(&f).is_ok() {
+            FileState::Readable
+        } else {
+            FileState::Unreadable
+        };
+        assert_eq!(file_state(&f), expected);
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600)).expect("chmod back");
+    }
+
+    #[test]
+    fn env_probes_answer_without_values() {
+        assert!(!env_present("KANCHI_NEVER_SET_6f1c"));
+        assert!(!env_equals("KANCHI_NEVER_SET_6f1c", "1"));
+        let path = std::env::var("PATH").unwrap_or_default();
+        assert_eq!(env_present("PATH"), !path.is_empty());
+        assert_eq!(env_equals("PATH", &path), std::env::var_os("PATH").is_some());
     }
 }

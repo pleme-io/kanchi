@@ -24,7 +24,8 @@ platform FFI; declare axes with `kanchi::defaxes!` and the platform probes live
 |------|---------|
 | `src/lib.rs` | `defaxes!` macro + `none` sentinel + re-exports |
 | `src/probe.rs` | Platform FFI probes — `screen_frac`, `dpr_font_size`, `total_ram_gib`, `appearance`, `in_cluster`, `cgroup_memory_limit_bytes` (NSScreen / `sysctl hw.memsize` / `/proc/meminfo` / `AppleInterfaceStyle`) |
-| `src/axes.rs` | Environment-classification closed axes (`Os`, `Arch`, `Orchestrator`, `Cloud`, `CapacityType`, `Tenancy`) |
+| `src/axes.rs` | Environment-classification closed axes (`Os`, `Arch`, `Orchestrator`, `Cloud`, `CapacityType`, `Tenancy`, `ModelHost`, `FileState`) |
+| `src/probe.rs` passive probes | `file_state` (metadata + open, never reads bytes), `env_present`, `env_equals`: the model-presence passive probes shikumi's `model-presence` layer runs |
 | `src/cluster.rs` | **ConfigPlane DISCOVERED-tier cluster-wiring discovery** — downward-API (`pod_namespace`/`pod_name`), service-DNS (`ClusterServiceDns` + `resolve_service`/`service_reachable`), and the `ClusterEnv` Environment-trait seam (`HostClusterEnv` std-only real; `MockClusterEnv` test double; Secret reads behind the trait so a cluster-aware consumer — e.g. shikumi's `kube` reader — injects a real client) |
 
 ### Cluster discovery — the ConfigPlane DISCOVERED tier (`src/cluster.rs`)

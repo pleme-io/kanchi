@@ -45,6 +45,8 @@ Each line generates `FALLBACK_<NAME>` + `detect_<name>() -> Option<T>` +
 | `dpr_font_size(hidpi, lodpi)` | macOS backing scale factor | off-main-thread / non-macOS |
 | `appearance_dark()` | macOS `AppleInterfaceStyle` | non-macOS (xdg-portal/OSC11 TODO) |
 | `total_ram_gib()` | `sysctl hw.memsize` / `/proc/meminfo` | unsupported OS |
+| `file_state(path)` | metadata + open for read, no byte read (`FileState`: absent, readable, unreadable) | never |
+| `env_present(name)` / `env_equals(name, v)` | process env, answers a bool, never the value | never |
 
 ## Why it exists
 
